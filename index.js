@@ -1,23 +1,51 @@
 const CF_RELAY = process.env.CF_RELAY_URL || "https://referercloudflarevexin.venix-ryzen.workers.dev";
-const RELAY_HOSTS = /(animegg\.org|anihq\.cc|animeheaven\.me|reanime|megacloud|rapid-cloud|vidcloud|rabbitstream|dokicloud|krussdomi|anih1)/i;
+const PROACTIVE_RELAY_HOSTS = /(animegg\.org|anihq\.cc|animeheaven\.me|reanime|megacloud|rapid-cloud|vidcloud|rabbitstream|dokicloud|krussdomi|anih1)/i;
+const SKIP_RELAY_HOSTS = /(localhost|127\.0\.0\.1|anilist\.co|jikan\.moe|anivexa-api)/i;
 const _origFetch = globalThis.fetch;
+
+function extractInitHeader(init, name) {
+  const h = init?.headers;
+  if (!h) return "";
+  if (typeof h.get === "function") return h.get(name) || h.get(name.toLowerCase()) || "";
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(h)) {
+    if (k.toLowerCase() === target) return String(v || "");
+  }
+  return "";
+}
 
 globalThis.fetch = async function (input, init) {
   const rawUrl = typeof input === "string" ? input : input?.url || "";
-  if (
+  const isGet = !init?.method || init.method.toUpperCase() === "GET";
+  const canRelay =
     CF_RELAY &&
+    isGet &&
     /^https?:\/\//i.test(rawUrl) &&
     !rawUrl.startsWith(CF_RELAY) &&
-    RELAY_HOSTS.test(rawUrl) &&
-    (!init?.method || init.method.toUpperCase() === "GET")
-  ) {
+    !SKIP_RELAY_HOSTS.test(rawUrl);
+
+  const buildRelayUrl = () => {
+    const ref = extractInitHeader(init, "Referer");
+    return `${CF_RELAY}/?relay=1&url=${encodeURIComponent(rawUrl)}${ref ? `&referer=${encodeURIComponent(ref)}` : ""}`;
+  };
+
+  if (canRelay && PROACTIVE_RELAY_HOSTS.test(rawUrl)) {
     try {
-      const relayed = `${CF_RELAY}/?relay=1&url=${encodeURIComponent(rawUrl)}`;
-      const res = await _origFetch(relayed, init);
-      if (res.ok) return res;
+      const relayedRes = await _origFetch(buildRelayUrl());
+      if (relayedRes.ok) return relayedRes;
     } catch {}
   }
-  return _origFetch(input, init);
+
+  const directRes = await _origFetch(input, init);
+
+  if (canRelay && !PROACTIVE_RELAY_HOSTS.test(rawUrl) && (directRes.status === 403 || directRes.status === 503)) {
+    try {
+      const fallbackRes = await _origFetch(buildRelayUrl());
+      if (fallbackRes.ok) return fallbackRes;
+    } catch {}
+  }
+
+  return directRes;
 };
 
 import { getMedia }                from "./core/anilist.js";
