@@ -1,8 +1,8 @@
 const CF_RELAY = process.env.CF_RELAY_URL || "https://referercloudflarevexin.venix-ryzen.workers.dev";
-const RELAY_HOSTS = /(animegg\.org|anihq\.cc|animeheaven\.me|reanime)/i;
+const RELAY_HOSTS = /(animegg\.org|anihq\.cc|animeheaven\.me|reanime|megacloud|rapid-cloud|vidcloud|rabbitstream|dokicloud|krussdomi|anih1)/i;
 const _origFetch = globalThis.fetch;
 
-globalThis.fetch = function (input, init) {
+globalThis.fetch = async function (input, init) {
   const rawUrl = typeof input === "string" ? input : input?.url || "";
   if (
     CF_RELAY &&
@@ -11,8 +11,11 @@ globalThis.fetch = function (input, init) {
     RELAY_HOSTS.test(rawUrl) &&
     (!init?.method || init.method.toUpperCase() === "GET")
   ) {
-    const relayed = `${CF_RELAY}/?relay=1&url=${encodeURIComponent(rawUrl)}`;
-    return _origFetch(relayed, init);
+    try {
+      const relayed = `${CF_RELAY}/?relay=1&url=${encodeURIComponent(rawUrl)}`;
+      const res = await _origFetch(relayed, init);
+      if (res.ok) return res;
+    } catch {}
   }
   return _origFetch(input, init);
 };
