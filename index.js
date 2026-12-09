@@ -1,3 +1,22 @@
+const CF_RELAY = process.env.CF_RELAY_URL || "https://referercloudflarevexin.venix-ryzen.workers.dev";
+const RELAY_HOSTS = /(animegg\.org|anihq\.cc|animeheaven\.me|reanime)/i;
+const _origFetch = globalThis.fetch;
+
+globalThis.fetch = function (input, init) {
+  const rawUrl = typeof input === "string" ? input : input?.url || "";
+  if (
+    CF_RELAY &&
+    /^https?:\/\//i.test(rawUrl) &&
+    !rawUrl.startsWith(CF_RELAY) &&
+    RELAY_HOSTS.test(rawUrl) &&
+    (!init?.method || init.method.toUpperCase() === "GET")
+  ) {
+    const relayed = `${CF_RELAY}/?relay=1&url=${encodeURIComponent(rawUrl)}`;
+    return _origFetch(relayed, init);
+  }
+  return _origFetch(input, init);
+};
+
 import { getMedia }                from "./core/anilist.js";
 import { mapAnimeIds }             from "./core/mapper.js";
 import anihqHandler                from "./providers/anihq.js";
