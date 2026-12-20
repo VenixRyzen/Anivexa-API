@@ -27,7 +27,7 @@ A single API that aggregates anime episode lists and streaming links from multip
 
 ## Providers
 
-Fifteen providers are wired into the API. Coverage and stream availability vary by title and upstream site conditions.
+Fourteen providers are wired into the API. Coverage and stream availability vary by title and upstream site conditions.
 
 | Provider | Highlights |
 |---|---|
@@ -37,7 +37,6 @@ Fifteen providers are wired into the API. Coverage and stream availability vary 
 | **AnimeGG** | Fuzzy title matching |
 | **AnimeNoSub** | Sub and dub episodes |
 | **AniZone** | Sub, HLS, and subtitles |
-| **AniWaves** | HLS, MP4, and embed fallbacks |
 | **Pahenime** | AniList-ID-verified catalog; decoded HLS and player embed |
 | **AnimeSalt** | Season-aware matching; Ravok HLS and language-specific server embeds |
 | **Kickassanime** | Fuzzy title matching |
@@ -59,7 +58,6 @@ Fifteen providers are wired into the API. Coverage and stream availability vary 
 | AnimeGG | `animegg` |
 | AnimeNoSub | `animenosub` |
 | AniZone | `anizone` |
-| AniWaves | `aniwaves` |
 | Pahenime | `pahenime` |
 | AnimeSalt | `animesalt` |
 | Kickassanime | `kaa` |
@@ -272,6 +270,24 @@ On Vercel (or Railway/Render), set these as regular project environment variable
 - Supported in `server.js` and Vercel's Node serverless entry (`api/index.js`). The edge entry (`api/handler.js`) can't use a proxy.
 
 ---
+
+## Testing
+
+`npm test` runs deterministic tests using local fixtures and mocked network responses. It does not contact AniList or provider sites.
+
+For live provider and playback checks, start the API in one terminal:
+
+```bash
+npm start
+```
+
+Then run the integration check in another terminal:
+
+```bash
+npm run test:providers
+```
+
+The provider scenario check imports the Anivexa worker and calls its episode and watch routes in-process, so no API server needs to be running. It uses the sample IDs in `scripts/provider-cases.json` and needs internet access to AniList and provider sites. For each provider it reads episode counts and calls the watch route for one episode in every available audio mode. It reports returned servers, source types and URL references, audio tracks, subtitle metadata, and any server errors. It never requests the returned media or subtitle URLs. A proxy path created by the worker is reported as an in-process API route; it is not presented as a provider URL. Deterministic unit tests may use reserved `.example` addresses in mocked responses, but those fixture values are never used by the live provider scenarios. Upstream sites may block requests or change availability. To select providers or override the AniList ID, run `node scripts/provider-check.js --provider pahenime,animesalt --anime-id 16498`. Run `node scripts/provider-check.js --help` for all options.
 
 ## Deploying on Vercel
 
